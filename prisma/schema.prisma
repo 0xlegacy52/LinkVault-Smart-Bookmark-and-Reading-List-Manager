@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  bookmarks    Bookmark[]
+  collections  Collection[]
+  tags         Tag[]
+}
+
+model Collection {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String?
+  color       String       @default("#6366f1")
+  isPublic    Boolean      @default(false)
+  shareToken  String?      @unique
+  parentId    Int?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent      Collection?  @relation("CollectionNesting", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Collection[] @relation("CollectionNesting")
+  bookmarks   Bookmark[]
+
+  @@index([userId])
+}
+
+model Tag {
+  id        Int           @id @default(autoincrement())
+  userId    Int
+  name      String
+  color     String        @default("#6366f1")
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookmarks BookmarkTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Bookmark {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  collectionId Int?
+  url          String
+  title        String
+  description  String?
+  faviconUrl   String?
+  imageUrl     String?
+  domain       String?
+  readStatus   ReadStatus    @default(UNREAD)
+  isFavorite   Boolean       @default(false)
+  isArchived   Boolean       @default(false)
+  notes        String?
+  savedAt      DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collection   Collection?   @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  tags         BookmarkTag[]
+
+  @@index([userId])
+  @@index([userId, isArchived])
+  @@index([domain])
+}
+
+model BookmarkTag {
+  bookmarkId Int
+  tagId      Int
+  bookmark   Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([bookmarkId, tagId])
+}
+
+enum ReadStatus {
+  UNREAD
+  READING
+  READ
+}
